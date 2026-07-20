@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holiday Countdown</title>
+<link rel="icon" href="assets/plane.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #dbeafe; }
+  * { box-sizing: border-box; }
+  img { image-rendering: pixelated; }
+  input { outline: none; }
+  button { cursor: pointer; }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-family: 'VT323', monospace;
+  }
+  #stage { flex: 0 0 auto; transform-origin: center center; }
+
+  @keyframes driftA { from { transform: translateX(0); } to { transform: translateX(1120px); } }
+  @keyframes driftB { from { transform: translateX(0); } to { transform: translateX(1160px); } }
+  @keyframes fall { 0% { transform: translateY(-30px) rotate(0); } 100% { transform: translateY(600px) rotate(220deg); } }
+  @keyframes popIn { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
+
+  .scene {
+    position: relative; width: 860px; height: 560px; overflow: hidden;
+    border: 5px solid #17324d;
+    background: #7cc7ff url('assets/desktop background.png') 0 0 / 100% 100% no-repeat;
+  }
+  .cloud1 { position: absolute; top: 52px; left: -240px; width: 210px; z-index: 0; animation: driftA 42s linear infinite; }
+  .cloud2 { position: absolute; top: 132px; left: -260px; width: 140px; opacity: .85; z-index: 0; animation: driftB 58s linear infinite; }
+  .prop { position: absolute; z-index: 2; }
+  .mprop { position: absolute; z-index: 2; display: none; }
+
+  .sign { position: absolute; bottom: 150px; right: 38px; z-index: 4; text-align: center; }
+  .sign-board {
+    background: #2b6cb0; border: 4px solid #17324d; box-shadow: 4px 4px 0 rgba(23, 50, 77, .3);
+    padding: 10px 14px; min-width: 158px;
+  }
+  .sign-label { font-family: 'Press Start 2P'; font-size: 8px; color: #ffd23f; letter-spacing: 1px; }
+  .sign-dest { font-size: 27px; color: #fff; line-height: 1.05; margin-top: 7px; }
+  .sign-title { font-size: 18px; color: #bfe3ff; line-height: 1.1; }
+  .sign-date { font-size: 15px; color: #9cccf0; margin-top: 4px; }
+  .sign-post { width: 10px; height: 44px; background: #7a5a3a; border: 2px solid #5f4429; margin: 0 auto; }
+
+  .plane {
+    position: absolute; bottom: 34px; width: 132px; z-index: 5; left: 8%;
+    transition: left .7s linear, transform 1.4s ease-in;
+    cursor: pointer;
+  }
+
+  .countdown {
+    position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 6;
+    background: #fff; border: 4px solid #17324d; box-shadow: 5px 5px 0 rgba(23, 50, 77, .25);
+    padding: 11px 22px; text-align: center; min-width: 212px;
+  }
+  .countdown-days { font-family: 'Press Start 2P'; font-size: 33px; color: #17324d; line-height: 1; }
+  .countdown-label { font-family: 'Press Start 2P'; font-size: 9px; color: #2b6cb0; letter-spacing: 2px; margin-top: 7px; }
+  .countdown-hms { font-size: 23px; color: #40506b; margin-top: 5px; letter-spacing: 2px; }
+
+  .edit-btn {
+    position: absolute; top: 20px; right: 20px; z-index: 7;
+    font-family: 'VT323', monospace; font-size: 17px; background: #fff;
+    border: 3px solid #17324d; box-shadow: 3px 3px 0 rgba(23, 50, 77, .25); padding: 4px 11px;
+  }
+
+  .confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
+  .confetti-layer div { position: absolute; top: -24px; animation: fall linear infinite; }
+
+  .arrival { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 8; }
+  .arrival-card {
+    animation: popIn .55s cubic-bezier(.2, 1.4, .4, 1) both;
+    background: #fff; border: 5px solid #17324d; box-shadow: 9px 9px 0 rgba(23, 50, 77, .3);
+    padding: 30px 32px; text-align: center; max-width: 430px;
+  }
+  .arrival-head { font-family: 'Press Start 2P'; font-size: 17px; color: #2b6cb0; line-height: 1.7; }
+  .arrival-trip { font-size: 30px; color: #17324d; margin-top: 16px; }
+  .arrival-sub { font-size: 20px; color: #40506b; }
+  .arrival-btn {
+    margin-top: 18px; font-family: 'Press Start 2P'; font-size: 10px; color: #17324d;
+    background: #ffd23f; border: 3px solid #17324d; box-shadow: 4px 4px 0 rgba(23, 50, 77, .3); padding: 11px 15px;
+  }
+
+  .form-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(11, 30, 52, .55); z-index: 9;
+  }
+  .form-card {
+    position: relative;
+    background: #f4f9ff; border: 5px solid #17324d; box-shadow: 8px 8px 0 rgba(23, 50, 77, .35);
+    padding: 26px 28px; width: 360px;
+  }
+  .form-close {
+    position: absolute; top: 10px; right: 10px; width: 30px; height: 30px; padding: 0;
+    font-family: 'VT323', monospace; font-size: 24px; line-height: 1; color: #17324d;
+    background: #fff; border: 3px solid #17324d; box-shadow: 3px 3px 0 rgba(23, 50, 77, .25);
+  }
+  .form-head { font-family: 'Press Start 2P'; font-size: 13px; color: #17324d; line-height: 1.6; }
+  .form-card label { display: block; font-size: 18px; color: #40506b; margin-top: 12px; }
+  .form-card label:first-of-type { margin-top: 16px; }
+  .form-card input {
+    width: 100%; font-family: 'VT323', monospace; font-size: 19px; padding: 7px 9px;
+    border: 3px solid #17324d; background: #fff; margin-top: 3px;
+  }
+  .form-card input[type="datetime-local"] { font-size: 18px; }
+  .form-save {
+    width: 100%; margin-top: 20px; font-family: 'Press Start 2P'; font-size: 11px; color: #17324d;
+    background: #ffd23f; border: 3px solid #17324d; box-shadow: 4px 4px 0 rgba(23, 50, 77, .3); padding: 12px;
+  }
+
+  [hidden] { display: none !important; }
+
+  /* Portrait phones: 390x699 scene matched to the mobile artwork, scaled
+     full-bleed (cover), so keep content inside the central ~320px. */
+  @keyframes fallTall { 0% { transform: translateY(-30px) rotate(0); } 100% { transform: translateY(760px) rotate(220deg); } }
+  body.portrait .scene {
+    width: 390px; height: 699px; border: none;
+    background-image: url('assets/mobile background.png');
+  }
+  body.portrait .prop { display: none; }
+  body.portrait .mprop { display: block; }
+  body.portrait .cloud1 { top: 46px; width: 150px; }
+  body.portrait .cloud2 { top: 126px; width: 100px; }
+  body.portrait .sign { right: auto; left: 50%; transform: translateX(-50%); bottom: 200px; }
+  body.portrait .plane { width: 104px; bottom: 26px; }
+  body.portrait .countdown { top: 36px; }
+  body.portrait .edit-btn { top: 162px; right: auto; left: 50%; transform: translateX(-50%); padding: 8px 14px; }
+  body.portrait .confetti-layer div { animation-name: fallTall; }
+  body.portrait .form-card { width: 300px; padding: 22px 20px; }
+  body.portrait .arrival-card { max-width: 300px; padding: 24px 20px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cloud1, .cloud2, .confetti-layer div { animation: none; }
+    .arrival-card { animation-duration: 0s; }
+    .plane { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="scene">
+    <img class="cloud1" src="assets/cloud.webp" alt="">
+    <img class="cloud2" src="assets/cloud.webp" alt="">
+
+    <img class="prop" src="assets/tower.png" alt="" style="left:34px;bottom:150px;width:74px;">
+    <img class="prop" src="assets/tree3.png" alt="" style="left:158px;bottom:160px;width:54px;">
+    <img class="prop" src="assets/tree2.png" alt="" style="left:250px;bottom:166px;width:46px;">
+    <img class="prop" src="assets/tree1.png" alt="" style="left:690px;bottom:158px;width:58px;">
+    <img class="prop" src="assets/tree1.png" alt="" style="left:340px;bottom:170px;width:44px;">
+    <img class="prop" src="assets/tree3.png" alt="" style="left:430px;bottom:162px;width:50px;">
+    <img class="prop" src="assets/tree2.png" alt="" style="left:540px;bottom:168px;width:42px;">
+    <img class="prop" src="assets/tree3.png" alt="" style="left:610px;bottom:172px;width:38px;">
+    <img class="prop" src="assets/tree2.png" alt="" style="left:770px;bottom:164px;width:48px;">
+
+    <img class="mprop" src="assets/tower.png" alt="" style="left:268px;bottom:100px;width:64px;">
+    <img class="mprop" src="assets/tree3.png" alt="" style="left:300px;bottom:392px;width:48px;">
+    <img class="mprop" src="assets/tree1.png" alt="" style="left:48px;bottom:232px;width:56px;">
+    <img class="mprop" src="assets/tree2.png" alt="" style="left:296px;bottom:244px;width:50px;">
+
+    <div class="sign">
+      <div class="sign-board">
+        <div class="sign-label">DEPARTURES</div>
+        <div class="sign-dest" id="signDest"></div>
+        <div class="sign-title" id="signTitle"></div>
+        <div class="sign-date" id="signDate"></div>
+      </div>
+      <div class="sign-post"></div>
+    </div>
+
+    <img class="plane" id="plane" src="assets/plane.png" alt="plane">
+
+    <div class="countdown">
+      <div class="countdown-days" id="days">0</div>
+      <div class="countdown-label">DAYS TO GO</div>
+      <div class="countdown-hms"><span id="hh">00</span> : <span id="mm">00</span> : <span id="ss">00</span></div>
+    </div>
+
+    <button class="edit-btn" id="editBtn" hidden>edit trip</button>
+
+    <div class="confetti-layer" id="confetti" hidden></div>
+    <div class="arrival" id="arrival" hidden>
+      <div class="arrival-card">
+        <div class="arrival-head">YOUR HOLIDAY<br>IS HERE!</div>
+        <div class="arrival-trip" id="arrivalTrip"></div>
+        <div class="arrival-sub">Bon voyage &mdash; safe travels!</div>
+        <button class="arrival-btn" id="planAnotherBtn">PLAN ANOTHER TRIP</button>
+      </div>
+    </div>
+
+    <div class="form-overlay" id="formOverlay" hidden>
+      <div class="form-card">
+        <button class="form-close" id="closeBtn" aria-label="Close" hidden>&times;</button>
+        <div class="form-head">PLAN YOUR TRIP</div>
+        <label for="fTitle">Trip title</label>
+        <input type="text" id="fTitle" placeholder="Summer in Italy">
+        <label for="fDest">Destination</label>
+        <input type="text" id="fDest" placeholder="Rome, Italy">
+        <label for="fDate">Departure date &amp; time</label>
+        <input type="datetime-local" id="fDate">
+        <button class="form-save" id="saveBtn">START COUNTDOWN</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'holidayCountdown_v2';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = {
+    plane: $('plane'), days: $('days'), hh: $('hh'), mm: $('mm'), ss: $('ss'),
+    signDest: $('signDest'), signTitle: $('signTitle'), signDate: $('signDate'),
+    editBtn: $('editBtn'), confetti: $('confetti'), arrival: $('arrival'),
+    arrivalTrip: $('arrivalTrip'), planAnotherBtn: $('planAnotherBtn'),
+    formOverlay: $('formOverlay'), fTitle: $('fTitle'), fDest: $('fDest'),
+    fDate: $('fDate'), saveBtn: $('saveBtn'), closeBtn: $('closeBtn'), stage: $('stage')
+  };
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || null; }
+    catch (e) { return null; }
+  }
+  var trip = load();          // { title, dest, date, savedAt } or null
+  var editing = false;
+  var wasArrived = null;      // to rebuild only on state changes
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  // deterministic confetti, matching the design component
+  var pieces = [];
+  for (var i = 0; i < 30; i++) {
+    pieces.push({
+      left: (2 + (i * 33) % 95) + '%',
+      delay: (((i * 7) % 22) * 0.11).toFixed(2) + 's',
+      dur: (1.9 + ((i * 5) % 6) * 0.32).toFixed(2) + 's',
+      color: ['#ff5c5c', '#ffd23f', '#4cc9f0', '#8ac926', '#ff70a6', '#ffffff'][i % 6],
+      size: 6 + ((i * 2) % 3) * 4
+    });
+  }
+  pieces.forEach(function (c) {
+    var d = document.createElement('div');
+    d.style.left = c.left;
+    d.style.width = c.size + 'px';
+    d.style.height = c.size + 'px';
+    d.style.background = c.color;
+    d.style.animationDuration = c.dur;
+    d.style.animationDelay = c.delay;
+    els.confetti.appendChild(d);
+  });
+
+  function openForm() {
+    editing = true;
+    els.fTitle.value = trip ? trip.title || '' : '';
+    els.fDest.value = trip ? trip.dest || '' : '';
+    els.fDate.value = trip ? trip.date || '' : '';
+    render();
+  }
+  function save() {
+    if (!els.fDate.value) { els.fDate.focus(); return; }
+    trip = {
+      title: els.fTitle.value.trim(),
+      dest: els.fDest.value.trim(),
+      date: els.fDate.value,
+      savedAt: Date.now()
+    };
+    localStorage.setItem(KEY, JSON.stringify(trip));
+    editing = false;
+    wasArrived = null; // force arrival-state rebuild
+    render();
+  }
+  // easter egg: click the plane and it takes off, then another one lands.
+  // Flight paths are computed from the plane's parked spot so the whole
+  // journey stays on screen wherever it has taxied to.
+  var flying = false;
+  els.plane.addEventListener('click', function () {
+    if (flying) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (trip && trip.date && new Date(trip.date).getTime() - Date.now() <= 0) return; // already departing
+    flying = true;
+
+    var scene = els.plane.parentElement;
+    var park = els.plane.offsetLeft;
+    var w = els.plane.offsetWidth;
+
+    // takeoff: accelerating ground roll, gentle rotation, steady ~20deg climb
+    var exitX = scene.offsetWidth - park + 80;      // past the right edge
+    var rollX = Math.min(300, exitX * 0.45);        // runway used before liftoff
+    var climbY = (exitX - rollX) * 0.36;
+    var takeoff = els.plane.animate([
+      { transform: 'translate(0,0) rotate(0deg)', easing: 'cubic-bezier(.55,0,.8,.5)' },
+      { offset: 0.5, transform: 'translate(' + rollX + 'px,0) rotate(0deg)', easing: 'linear' },
+      { offset: 0.6, transform: 'translate(' + (rollX + (exitX - rollX) * 0.22) + 'px,' + (-climbY * 0.14) + 'px) rotate(-5deg)', easing: 'linear' },
+      { transform: 'translate(' + exitX + 'px,' + -climbY + 'px) rotate(-7deg)' }
+    ], { duration: 2800, fill: 'both' });
+
+    takeoff.onfinish = function () {
+      setTimeout(function () {
+        // landing: steady glide from off screen left, flare, decelerating rollout
+        var entryX = -(park + w + 20);                              // just off the left edge
+        var touchX = -Math.min(160, Math.max(60, park * 0.3));      // touchdown short of the spot
+        var glideY = Math.min(250, (touchX - entryX) * 0.5);
+        var landing = els.plane.animate([
+          { transform: 'translate(' + entryX + 'px,' + -glideY + 'px) rotate(6deg)', easing: 'linear' },
+          { offset: 0.5, transform: 'translate(' + touchX + 'px,-8px) rotate(3deg)', easing: 'cubic-bezier(.3,.5,.5,1)' },
+          { offset: 0.62, transform: 'translate(' + Math.round(touchX * 0.55) + 'px,0) rotate(0deg)', easing: 'cubic-bezier(.2,.55,.35,1)' },
+          { transform: 'translate(0,0) rotate(0deg)' }
+        ], { duration: 3200, fill: 'both' });
+        takeoff.cancel();
+        landing.onfinish = function () {
+          landing.cancel(); // inline transform matches the final frame, so no jump
+          flying = false;
+        };
+      }, 600);
+    };
+  });
+
+  els.editBtn.addEventListener('click', openForm);
+  els.planAnotherBtn.addEventListener('click', openForm);
+  els.saveBtn.addEventListener('click', save);
+  els.closeBtn.addEventListener('click', function () { editing = false; render(); });
+
+  function render() {
+    var now = Date.now();
+    var hasDate = !!(trip && trip.date);
+    var dep = hasDate ? new Date(trip.date).getTime() : 0;
+    var diff = Math.max(0, dep - now);
+    var arrived = hasDate && dep - now <= 0;
+
+    els.days.textContent = Math.floor(diff / 86400000);
+    els.hh.textContent = pad(Math.floor(diff / 3600000) % 24);
+    els.mm.textContent = pad(Math.floor(diff / 60000) % 60);
+    els.ss.textContent = pad(Math.floor(diff / 1000) % 60);
+
+    var title = (trip && trip.title) || 'Your trip';
+    var dest = (trip && trip.dest) || 'Somewhere sunny';
+    els.signDest.textContent = dest;
+    els.signTitle.textContent = title;
+    els.signDate.textContent = hasDate
+      ? new Date(trip.date).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      : '';
+
+    // plane taxis from 8% to 50% as the wait elapses, then takes off on arrival
+    var frac = 0;
+    if (hasDate) {
+      var total = dep - (trip.savedAt || now);
+      frac = total > 0 ? (now - (trip.savedAt || now)) / total : 1;
+      frac = Math.max(0, Math.min(1, frac));
+    }
+    els.plane.style.left = (8 + frac * 42) + '%';
+    els.plane.style.transform = arrived ? 'translate(430px,-150px) rotate(-11deg)' : 'translateY(0) rotate(0)';
+
+    var showForm = editing || !hasDate;
+    els.formOverlay.hidden = !showForm;
+    els.closeBtn.hidden = !hasDate; // first-time setup can't be dismissed
+    els.editBtn.hidden = !(hasDate && !showForm && !arrived);
+
+    if (arrived !== wasArrived) {
+      wasArrived = arrived;
+      els.confetti.hidden = !arrived;
+      els.arrival.hidden = !arrived;
+      if (arrived) els.arrivalTrip.textContent = title + ' to ' + dest;
+    }
+  }
+
+  // Landscape: contain the 860x560 scene in the window (framed).
+  // Narrow portrait (phones): switch to the 390x699 scene and cover the
+  // whole screen, cropping the artwork's sides.
+  function fit() {
+    var w = window.innerWidth, h = window.innerHeight;
+    // Mobile browsers resize innerHeight as the URL bar shows/hides, but the
+    // body's CSS 100% height doesn't follow it; sync them or the centered
+    // scene drifts off-screen.
+    document.body.style.height = h + 'px';
+    var portrait = h > w && w / h < 0.62;
+    document.body.classList.toggle('portrait', portrait);
+    var s = portrait
+      ? Math.max(w / 390, h / 699)
+      : Math.min(w / 900, h / 600, 1.5);
+    els.stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+
+  render();
+  setInterval(render, 1000);
+})();
+</script>
+</body>
+</html>
