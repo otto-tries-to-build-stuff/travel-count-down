@@ -65,11 +65,12 @@
   .countdown-label { font-family: 'Press Start 2P'; font-size: 9px; color: #2b6cb0; letter-spacing: 2px; margin-top: 7px; }
   .countdown-hms { font-size: 23px; color: #40506b; margin-top: 5px; letter-spacing: 2px; }
 
+  .top-actions { position: absolute; top: 20px; right: 20px; z-index: 7; display: flex; gap: 8px; }
   .edit-btn {
-    position: absolute; top: 20px; right: 20px; z-index: 7;
     font-family: 'VT323', monospace; font-size: 17px; background: #fff;
     border: 3px solid #17324d; box-shadow: 3px 3px 0 rgba(23, 50, 77, .25); padding: 4px 11px;
   }
+  .edit-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgba(23, 50, 77, .25); }
 
   .confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
   .confetti-layer div { position: absolute; top: -24px; animation: fall linear infinite; }
@@ -115,6 +116,12 @@
     background: #ffd23f; border: 3px solid #17324d; box-shadow: 4px 4px 0 rgba(23, 50, 77, .3); padding: 12px;
   }
 
+  .form-secondary { background: #fff; margin-top: 10px; }
+  .incoming-note { font-size: 18px; color: #40506b; margin-top: 14px; }
+  .incoming-trip { font-size: 27px; color: #17324d; line-height: 1.1; margin-top: 12px; }
+  .incoming-dest { font-size: 21px; color: #2b6cb0; line-height: 1.1; }
+  .incoming-date { font-size: 17px; color: #40506b; margin-top: 6px; }
+
   [hidden] { display: none !important; }
 
   /* Portrait phones: 390x699 scene matched to the mobile artwork, scaled
@@ -131,7 +138,8 @@
   body.portrait .sign { right: auto; left: 50%; transform: translateX(-50%); bottom: 200px; }
   body.portrait .plane { width: 104px; bottom: 26px; }
   body.portrait .countdown { top: 36px; }
-  body.portrait .edit-btn { top: 162px; right: auto; left: 50%; transform: translateX(-50%); padding: 8px 14px; }
+  body.portrait .top-actions { top: 162px; right: auto; left: 50%; transform: translateX(-50%); }
+  body.portrait .edit-btn { padding: 8px 14px; }
   body.portrait .confetti-layer div { animation-name: fallTall; }
   body.portrait .form-card { width: 300px; padding: 22px 20px; }
   body.portrait .arrival-card { max-width: 300px; padding: 24px 20px; }
@@ -182,7 +190,10 @@
       <div class="countdown-hms"><span id="hh">00</span> : <span id="mm">00</span> : <span id="ss">00</span></div>
     </div>
 
-    <button class="edit-btn" id="editBtn" hidden>edit trip</button>
+    <div class="top-actions" id="topActions" hidden>
+      <button class="edit-btn" id="shareBtn">share</button>
+      <button class="edit-btn" id="editBtn">edit trip</button>
+    </div>
 
     <div class="confetti-layer" id="confetti" hidden></div>
     <div class="arrival" id="arrival" hidden>
@@ -207,6 +218,18 @@
         <button class="form-save" id="saveBtn">START COUNTDOWN</button>
       </div>
     </div>
+
+    <div class="form-overlay" id="incomingOverlay" hidden>
+      <div class="form-card">
+        <div class="form-head">INCOMING TRIP!</div>
+        <div class="incoming-note">Someone shared their countdown with you.</div>
+        <div class="incoming-trip" id="incomingTrip"></div>
+        <div class="incoming-dest" id="incomingDest"></div>
+        <div class="incoming-date" id="incomingDate"></div>
+        <button class="form-save" id="incomingViewBtn">VIEW THIS TRIP</button>
+        <button class="form-save form-secondary" id="incomingKeepBtn">KEEP MY TRIP</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -222,7 +245,11 @@
     editBtn: $('editBtn'), confetti: $('confetti'), arrival: $('arrival'),
     arrivalTrip: $('arrivalTrip'), planAnotherBtn: $('planAnotherBtn'),
     formOverlay: $('formOverlay'), fTitle: $('fTitle'), fDest: $('fDest'),
-    fDate: $('fDate'), saveBtn: $('saveBtn'), closeBtn: $('closeBtn'), stage: $('stage')
+    fDate: $('fDate'), saveBtn: $('saveBtn'), closeBtn: $('closeBtn'), stage: $('stage'),
+    topActions: $('topActions'), shareBtn: $('shareBtn'),
+    incomingOverlay: $('incomingOverlay'), incomingTrip: $('incomingTrip'),
+    incomingDest: $('incomingDest'), incomingDate: $('incomingDate'),
+    incomingViewBtn: $('incomingViewBtn'), incomingKeepBtn: $('incomingKeepBtn')
   };
 
   function load() {
@@ -264,19 +291,93 @@
     els.fDate.value = trip ? trip.date || '' : '';
     render();
   }
-  function save() {
-    if (!els.fDate.value) { els.fDate.focus(); return; }
-    trip = {
-      title: els.fTitle.value.trim(),
-      dest: els.fDest.value.trim(),
-      date: els.fDate.value,
-      savedAt: Date.now()
-    };
+  function applyTrip(t) {
+    trip = t;
     localStorage.setItem(KEY, JSON.stringify(trip));
     editing = false;
     wasArrived = null; // force arrival-state rebuild
     render();
   }
+  function save() {
+    if (!els.fDate.value) { els.fDate.focus(); return; }
+    applyTrip({
+      title: els.fTitle.value.trim(),
+      dest: els.fDest.value.trim(),
+      date: els.fDate.value,
+      savedAt: Date.now()
+    });
+  }
+
+  // Sharing: the whole trip rides in the link's hash, so a shared countdown
+  // needs no server. savedAt travels too, so the recipient's plane sits at
+  // exactly the same point along its taxi as the sender's.
+  function fmtDate(d) {
+    return new Date(d).toLocaleString(undefined, {
+      weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  }
+  function shareUrl(t) {
+    var p = new URLSearchParams();
+    p.set('t', t.title || '');
+    p.set('d', t.dest || '');
+    p.set('date', t.date);
+    p.set('at', String(t.savedAt || Date.now()));
+    return location.href.split('#')[0] + '#' + p.toString();
+  }
+  function readShare() {
+    var hash = location.hash.slice(1);
+    if (!hash) return null;
+    var p = new URLSearchParams(hash);
+    var date = p.get('date');
+    if (!date || isNaN(new Date(date).getTime())) return null;
+    var at = parseInt(p.get('at'), 10);
+    return {
+      title: (p.get('t') || '').trim(),
+      dest: (p.get('d') || '').trim(),
+      date: date,
+      savedAt: at > 0 ? at : Date.now()
+    };
+  }
+
+  var flashTimer = null;
+  function flashShared(label) {
+    clearTimeout(flashTimer);
+    els.shareBtn.textContent = label;
+    flashTimer = setTimeout(function () { els.shareBtn.textContent = 'share'; }, 1600);
+  }
+  els.shareBtn.addEventListener('click', function () {
+    if (!trip || !trip.date) return;
+    var url = shareUrl(trip);
+    // touch devices get the native share sheet; desktop just takes the copy
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      navigator.share({ title: 'Holiday Countdown', url: url }).catch(function () {});
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { flashShared('copied!'); },
+        function () { window.prompt('Copy this link:', url); });
+    } else {
+      window.prompt('Copy this link:', url);
+    }
+  });
+
+  var incoming = null;
+  function showIncoming(t) {
+    incoming = t;
+    els.incomingTrip.textContent = t.title || 'A trip';
+    els.incomingDest.textContent = t.dest || '';
+    els.incomingDate.textContent = fmtDate(t.date);
+    els.incomingOverlay.hidden = false;
+  }
+  els.incomingViewBtn.addEventListener('click', function () {
+    els.incomingOverlay.hidden = true;
+    if (incoming) applyTrip(incoming);
+    incoming = null;
+  });
+  els.incomingKeepBtn.addEventListener('click', function () {
+    els.incomingOverlay.hidden = true;
+    incoming = null;
+  });
   // easter egg: click the plane and it takes off, then another one lands.
   // Flight paths are computed from the plane's parked spot so the whole
   // journey stays on screen wherever it has taxied to.
@@ -344,9 +445,7 @@
     var dest = (trip && trip.dest) || 'Somewhere sunny';
     els.signDest.textContent = dest;
     els.signTitle.textContent = title;
-    els.signDate.textContent = hasDate
-      ? new Date(trip.date).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-      : '';
+    els.signDate.textContent = hasDate ? fmtDate(trip.date) : '';
 
     // plane taxis from 8% to 50% as the wait elapses, then takes off on arrival
     var frac = 0;
@@ -361,7 +460,7 @@
     var showForm = editing || !hasDate;
     els.formOverlay.hidden = !showForm;
     els.closeBtn.hidden = !hasDate; // first-time setup can't be dismissed
-    els.editBtn.hidden = !(hasDate && !showForm && !arrived);
+    els.topActions.hidden = !(hasDate && !showForm && !arrived);
 
     if (arrived !== wasArrived) {
       wasArrived = arrived;
@@ -389,6 +488,16 @@
   }
   window.addEventListener('resize', fit);
   fit();
+
+  // A shared link overrides nothing silently: with no trip of your own it just
+  // loads, otherwise you're asked first. The hash is dropped either way so a
+  // reload doesn't ask again.
+  var shared = readShare();
+  if (shared) {
+    history.replaceState(null, '', location.href.split('#')[0]);
+    if (trip && trip.date) showIncoming(shared);
+    else applyTrip(shared);
+  }
 
   render();
   setInterval(render, 1000);
